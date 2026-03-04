@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC Scalper Pro</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --panel: #0d1117;
+    --border: #1c2a3a;
+    --accent: #00e5ff;
+    --green: #00ff88;
+    --red: #ff3860;
+    --yellow: #ffd600;
+    --text: #c9d1d9;
+    --muted: #4a5568;
+    --glow: 0 0 12px rgba(0,229,255,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .mono { font-family: 'Share Tech Mono', monospace; }
+
+  /* HEADER */
+  .hdr {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.2rem;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 3px;
+  }
+  .logo span { color: var(--yellow); }
+
+  .price-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.6rem;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,255,255,0.2);
+  }
+  .price-display .chg { font-size: 0.9rem; margin-left: 8px; }
+  .chg.pos { color: var(--green); }
+  .chg.neg { color: var(--red); }
+
+  .time-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  /* PANELS */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+  }
+
+  .panel-title {
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  /* STAT CARDS */
+  .stat-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 16px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card.blue::after { background: var(--accent); }
+  .stat-card.green::after { background: var(--green); }
+  .stat-card.yellow::after { background: var(--yellow); }
+  .stat-card.red-c::after { background: var(--red); }
+
+  .stat-label {
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .stat-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 4px 0 2px;
+  }
+  .stat-sub { font-size: 0.7rem; color: var(--muted); }
+
+  /* CHART */
+  #chartCanvas {
+    width: 100%;
+    height: 260px;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* TRADE PANEL */
+  .trade-side-btn {
+    width: 100%;
+    padding: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    letter-spacing: 2px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-weight: 700;
+  }
+  .btn-long {
+    background: linear-gradient(135deg, #00ff88, #00c064);
+    color: #000;
+  }
+  .btn-long:hover { box-shadow: 0 0 20px rgba(0,255,136,0.5); transform: translateY(-1px); }
+  .btn-short {
+    background: linear-gradient(135deg, #ff3860, #c0002c);
+    color: #fff;
+  }
+  .btn-short:hover { box-shadow: 0 0 20px rgba(255,56,96,0.5); transform: translateY(-1px); }
+  .btn-close-trade {
+    background: var(--yellow);
+    color: #000;
+    width: 100%;
+    padding: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 2px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.9rem;
+    transition: all 0.15s;
+  }
+  .btn-close-trade:hover { box-shadow: 0 0 20px rgba(255,214,0,0.5); }
+  .btn-close-trade:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .form-control-dark {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.95rem;
+    padding: 8px 12px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-control-dark:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,229,255,0.1);
+  }
+  .form-label-dark {
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  /* OPEN TRADE INDICATOR */
+  .open-trade-box {
+    background: rgba(0,229,255,0.05);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+  }
+  .open-trade-box.long-box { border-color: rgba(0,255,136,0.3); background: rgba(0,255,136,0.04); }
+  .open-trade-box.short-box { border-color: rgba(255,56,96,0.3); background: rgba(255,56,96,0.04); }
+  .trade-pnl-live { font-size: 1.1rem; font-weight: 700; }
+
+  /* TRADE LOG */
+  .trade-log {
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+  }
+  .trade-log::-webkit-scrollbar { width: 4px; }
+  .trade-log::-webkit-scrollbar-track { background: transparent; }
+  .trade-log::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .log-row {
+    display: grid;
+    grid-template-columns: 80px 50px 90px 90px 80px 80px;
+    gap: 4px;
+    padding: 5px 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    align-items: center;
+  }
+  .log-row:last-child { border-bottom: none; }
+  .log-header {
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    color: var(--muted);
+    background: rgba(255,255,255,0.03);
+  }
+  .log-row .win { color: var(--green); }
+  .log-row .loss { color: var(--red); }
+
+  /* PULSE DOT */
+  .pulse-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* WIN RATE BAR */
+  .wr-bar-bg {
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    height: 6px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .wr-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), #00c8ff);
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  /* CROSSHAIR VALUES */
+  .crosshair-info {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: right;
+    min-height: 16px;
+    margin-top: 4px;
+  }
+
+  /* NOTIFICATION TOAST */
+  .trade-toast {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 12px 18px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    z-index: 9998;
+    animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+  }
+  @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; transform: translateX(100px); } }
+
+  /* Layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 10px;
+    padding: 10px;
+    height: calc(100vh - 58px);
+  }
+  .left-col { display: flex; flex-direction: column; gap: 10px; }
+  .right-col { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  .right-col::-webkit-scrollbar { width: 4px; }
+  .right-col::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; height: auto; }
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="logo">₿TC <span>SCALPER</span> PRO</div>
+  <div class="d-flex align-items-center gap-3">
+    <span class="pulse-dot"></span>
+    <div class="price-display">
+      <span id="livePrice">$0.00</span>
+      <span class="chg" id="priceChg">+0.00%</span>
+    </div>
+  </div>
+  <div class="time-display" id="timeDisplay">--:--:--</div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main-grid">
+  <!-- LEFT COLUMN -->
+  <div class="left-col">
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="stat-card blue">
+        <div class="stat-label">Total Trades</div>
+        <div class="stat-value" id="statTrades">0</div>
+        <div class="stat-sub" id="statWL">0W / 0L</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Win Rate</div>
+        <div class="stat-value" id="statWR">0%</div>
+        <div class="wr-bar-bg"><div class="wr-bar-fill" id="wrBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Total Profit</div>
+        <div class="stat-value" id="statProfit" style="color:var(--yellow)">$0.00</div>
+        <div class="stat-sub" id="statAvg">Avg: $0.00</div>
+      </div>
+      <div class="stat-card red-c">
+        <div class="stat-label">Streak</div>
+        <div class="stat-value" id="statStreak">—</div>
+        <div class="stat-sub" id="statMaxDD">MaxDD: $0.00</div>
+      </div>
+    </div>
+
+    <!-- CHART -->
+    <div class="panel" style="flex:1;min-height:0;">
+      <div class="panel-title">BTC/USD · 1M CHART · SCALP MODE</div>
+      <canvas id="chartCanvas"></canvas>
+      <div class="crosshair-info" id="crosshairInfo">Hover over chart for price info</div>
+    </div>
+
+    <!-- TRADE LOG -->
+    <div class="panel">
+      <div class="panel-title">TRADE HISTORY</div>
+      <div class="trade-log" id="tradeLog">
+        <div class="log-row log-header">
+          <span>TIME</span><span>SIDE</span><span>ENTRY</span><span>EXIT</span><span>QTY</span><span>P&amp;L</span>
+        </div>
+        <div style="text-align:center;color:var(--muted);padding:20px;font-family:'Share Tech Mono',monospace;font-size:0.75rem;">
+          No trades yet. Open your first position →
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="right-col">
+
+    <!-- CURRENT PRICE INFO -->
+    <div class="panel">
+      <div class="panel-title">MARKET DATA</div>
+      <div class="d-flex flex-column gap-2" style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;">
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">BID</span><span id="mBid" class="text-success">—</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">ASK</span><span id="mAsk" class="text-danger">—</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">SPREAD</span><span id="mSpread">—</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">HIGH 24H</span><span id="mHigh" style="color:var(--yellow)">—</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">LOW 24H</span><span id="mLow" style="color:var(--yellow)">—</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">VOLATILITY</span><span id="mVol">—</span></div>
+      </div>
+    </div>
+
+    <!-- OPEN TRADE -->
+    <div class="panel">
+      <div class="panel-title">OPEN POSITION</div>
+      <div id="noTrade" style="font-family:'Share Tech Mono',monospace;font-size:0.75rem;color:var(--muted);text-align:center;padding:10px 0;">
+        No open position
+      </div>
+      <div id="openTradeInfo" style="display:none;">
+        <div class="open-trade-box" id="tradeBox">
+          <div class="d-flex justify-content-between mb-1">
+            <span id="tradeSideLabel" style="font-weight:700;letter-spacing:2px;">LONG</span>
+            <span id="tradeQtyLabel" style="color:var(--muted);">0 BTC</span>
+          </div>
+          <div class="d-flex justify-content-between mb-2">
+            <span style="color:var(--muted);font-size:0.75rem;">ENTRY</span>
+            <span id="tradeEntryLabel">$0.00</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span style="color:var(--muted);font-size:0.75rem;">LIVE P&L</span>
+            <span class="trade-pnl-live" id="livePnl">$0.00</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span style="color:var(--muted);font-size:0.75rem;">RETURN</span>
+            <span id="livePct">0.00%</span>
+          </div>
+        </div>
+        <div class="mt-2">
+          <button class="btn-close-trade" id="closeTradeBtn" onclick="closeTrade()">◼ CLOSE POSITION</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRADE FORM -->
+    <div class="panel">
+      <div class="panel-title">NEW TRADE</div>
+      <div class="mb-3">
+        <label class="form-label-dark">QUANTITY (BTC)</label>
+        <input type="number" class="form-control-dark" id="qty" value="0.1" min="0.001" step="0.001">
+      </div>
+      <div class="mb-3">
+        <label class="form-label-dark">STOP LOSS ($)</label>
+        <input type="number" class="form-control-dark" id="sl" placeholder="Optional">
+      </div>
+      <div class="mb-3">
+        <label class="form-label-dark">TAKE PROFIT ($)</label>
+        <input type="number" class="form-control-dark" id="tp" placeholder="Optional">
+      </div>
+      <div class="d-flex gap-2 mb-2">
+        <button class="trade-side-btn btn-long" onclick="enterTrade('LONG')">▲ LONG</button>
+        <button class="trade-side-btn btn-short" onclick="enterTrade('SHORT')">▼ SHORT</button>
+      </div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--muted);text-align:center;">
+        Market price execution
+      </div>
+    </div>
+
+    <!-- QUICK STATS -->
+    <div class="panel">
+      <div class="panel-title">SESSION STATS</div>
+      <div class="d-flex flex-column gap-2" style="font-family:'Share Tech Mono',monospace;font-size:0.8rem;">
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">BEST TRADE</span><span id="sBest" style="color:var(--green)">$0.00</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">WORST TRADE</span><span id="sWorst" style="color:var(--red)">$0.00</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">GROSS PROFIT</span><span id="sGross" style="color:var(--green)">$0.00</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">GROSS LOSS</span><span id="sGrossL" style="color:var(--red)">$0.00</span></div>
+        <div class="d-flex justify-content-between"><span style="color:var(--muted)">PROFIT FACTOR</span><span id="sPF">—</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── PRICE SIMULATION ─────────────────────────────────────────────
+let currentPrice = 67850 + Math.random() * 2000;
+let prevPrice = currentPrice;
+let openPrice = currentPrice; // session open
+let high24 = currentPrice + 1200;
+let low24 = currentPrice - 1400;
+const priceHistory = []; // {time, o, h, l, c}
+const MAX_CANDLES = 80;
+
+// Build initial candles
+(function initCandles() {
+  let p = currentPrice - 800 + Math.random() * 400;
+  for (let i = 0; i < 60; i++) {
+    const o = p;
+    const move = (Math.random() - 0.48) * 180;
+    const h = o + Math.random() * 120;
+    const l = o - Math.random() * 120;
+    const c = o + move;
+    p = c;
+    priceHistory.push({ time: Date.now() - (60 - i) * 60000, o, h: Math.max(o, c, h), l: Math.min(o, c, l), c });
+  }
+  currentPrice = p;
+  prevPrice = p;
+})();
+
+// ─── CANDLE STATE ─────────────────────────────────────────────────
+let currentCandle = null;
+let candleSeconds = 0;
+const CANDLE_SECS = 60;
+
+function tickPrice() {
+  prevPrice = currentPrice;
+  const drift = (Math.random() - 0.498) * 65;
+  const noise = (Math.random() - 0.5) * 30;
+  currentPrice = Math.max(30000, currentPrice + drift + noise);
+  high24 = Math.max(high24, currentPrice);
+  low24 = Math.min(low24, currentPrice);
+
+  // Candle logic
+  candleSeconds++;
+  if (!currentCandle) {
+    currentCandle = { time: Date.now(), o: currentPrice, h: currentPrice, l: currentPrice, c: currentPrice };
+  } else {
+    currentCandle.h = Math.max(currentCandle.h, currentPrice);
+    currentCandle.l = Math.min(currentCandle.l, currentPrice);
+    currentCandle.c = currentPrice;
+  }
+
+  if (candleSeconds >= CANDLE_SECS) {
+    priceHistory.push({ ...currentCandle });
+    if (priceHistory.length > MAX_CANDLES) priceHistory.shift();
+    currentCandle = null;
+    candleSeconds = 0;
+  }
+
+  // TP/SL check
+  checkTPSL();
+  updateUI();
+  drawChart();
+}
+
+// ─── TRADE STATE ──────────────────────────────────────────────────
+let activeTrade = null;
+const trades = [];
+let totalProfit = 0;
+let wins = 0, losses = 0;
+let streak = 0, streakType = null;
+let maxDD = 0;
+let ddPeak = 0;
+let grossProfit = 0, grossLoss = 0;
+let bestTrade = 0, worstTrade = 0;
+
+function enterTrade(side) {
+  if (activeTrade) { showToast('⚠ Close open position first'); return; }
+  const qty = parseFloat(document.getElementById('qty').value) || 0.1;
+  const sl = parseFloat(document.getElementById('sl').value) || null;
+  const tp = parseFloat(document.getElementById('tp').value) || null;
+  activeTrade = { side, entry: currentPrice, qty, sl, tp, time: new Date() };
+  document.getElementById('openTradeInfo').style.display = 'block';
+  document.getElementById('noTrade').style.display = 'none';
+  document.getElementById('tradeBox').className = 'open-trade-box ' + (side === 'LONG' ? 'long-box' : 'short-box');
+  document.getElementById('tradeSideLabel').textContent = side;
+  document.getElementById('tradeSideLabel').style.color = side === 'LONG' ? 'var(--green)' : 'var(--red)';
+  document.getElementById('tradeQtyLabel').textContent = qty + ' BTC';
+  document.getElementById('tradeEntryLabel').textContent = fmt(currentPrice);
+  showToast(`${side} opened @ ${fmt(currentPrice)}`);
+}
+window.enterTrade = enterTrade;
+
+function closeTrade(exitPrice) {
+  if (!activeTrade) return;
+  const exit = exitPrice || currentPrice;
+  const { side, entry, qty } = activeTrade;
+  const pnl = side === 'LONG' ? (exit - entry) * qty : (entry - exit) * qty;
+  totalProfit += pnl;
+  trades.unshift({ time: activeTrade.time, side, entry, exit, qty, pnl });
+
+  if (pnl > 0) {
+    wins++;
+    grossProfit += pnl;
+    bestTrade = Math.max(bestTrade, pnl);
+    streak = streakType === 'W' ? streak + 1 : 1;
+    streakType = 'W';
+  } else {
+    losses++;
+    grossLoss += Math.abs(pnl);
+    worstTrade = Math.min(worstTrade, pnl);
+    streak = streakType === 'L' ? streak + 1 : 1;
+    streakType = 'L';
+  }
+
+  // Max drawdown
+  if (totalProfit > ddPeak) ddPeak = totalProfit;
+  const dd = ddPeak - totalProfit;
+  if (dd > maxDD) maxDD = dd;
+
+  activeTrade = null;
+  document.getElementById('openTradeInfo').style.display = 'none';
+  document.getElementById('noTrade').style.display = 'block';
+  showToast(`Closed @ ${fmt(exit)} · P&L: ${pnl >= 0 ? '+' : ''}${fmt(pnl)}`);
+  updateStats();
+  updateLog();
+}
+window.closeTrade = closeTrade;
+
+function checkTPSL() {
+  if (!activeTrade) return;
+  const { side, sl, tp } = activeTrade;
+  if (tp && ((side === 'LONG' && currentPrice >= tp) || (side === 'SHORT' && currentPrice <= tp))) {
+    closeTrade(currentPrice);
+  } else if (sl && ((side === 'LONG' && currentPrice <= sl) || (side === 'SHORT' && currentPrice >= sl))) {
+    closeTrade(currentPrice);
+  }
+}
+
+// ─── UI UPDATES ───────────────────────────────────────────────────
+function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function updateUI() {
+  const chg = ((currentPrice - openPrice) / openPrice * 100);
+  document.getElementById('livePrice').textContent = fmt(currentPrice);
+  const chgEl = document.getElementById('priceChg');
+  chgEl.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
+  chgEl.className = 'chg ' + (chg >= 0 ? 'pos' : 'neg');
+
+  const spread = 2.5 + Math.random() * 2;
+  const bid = currentPrice - spread / 2;
+  const ask = currentPrice + spread / 2;
+  document.getElementById('mBid').textContent = fmt(bid);
+  document.getElementById('mAsk').textContent = fmt(ask);
+  document.getElementById('mSpread').textContent = '$' + spread.toFixed(2);
+  document.getElementById('mHigh').textContent = fmt(high24);
+  document.getElementById('mLow').textContent = fmt(low24);
+  const vol = ((high24 - low24) / low24 * 100).toFixed(2) + '%';
+  document.getElementById('mVol').textContent = vol;
+
+  // Time
+  const now = new Date();
+  document.getElementById('timeDisplay').textContent = now.toTimeString().slice(0, 8) + ' UTC';
+
+  // Live PnL
+  if (activeTrade) {
+    const pnl = activeTrade.side === 'LONG'
+      ? (currentPrice - activeTrade.entry) * activeTrade.qty
+      : (activeTrade.entry - currentPrice) * activeTrade.qty;
+    const pct = (pnl / (activeTrade.entry * activeTrade.qty)) * 100;
+    const pnlEl = document.getElementById('livePnl');
+    pnlEl.textContent = (pnl >= 0 ? '+' : '') + fmt(pnl);
+    pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+    const pctEl = document.getElementById('livePct');
+    pctEl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(3) + '%';
+    pctEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  }
+}
+
+function updateStats() {
+  const total = wins + losses;
+  const wr = total > 0 ? (wins / total * 100).toFixed(1) : 0;
+  document.getElementById('statTrades').textContent = total;
+  document.getElementById('statWL').textContent = `${wins}W / ${losses}L`;
+  document.getElementById('statWR').textContent = wr + '%';
+  document.getElementById('wrBar').style.width = wr + '%';
+  const profitEl = document.getElementById('statProfit');
+  profitEl.textContent = (totalProfit >= 0 ? '+' : '') + fmt(totalProfit);
+  profitEl.style.color = totalProfit >= 0 ? 'var(--green)' : 'var(--red)';
+  const avg = total > 0 ? totalProfit / total : 0;
+  document.getElementById('statAvg').textContent = 'Avg: ' + (avg >= 0 ? '+' : '') + fmt(avg);
+  const streakEl = document.getElementById('statStreak');
+  streakEl.textContent = streak > 0 ? (streakType === 'W' ? '▲' : '▼') + streak : '—';
+  streakEl.style.color = streakType === 'W' ? 'var(--green)' : (streakType === 'L' ? 'var(--red)' : 'var(--text)');
+  document.getElementById('statMaxDD').textContent = 'MaxDD: ' + fmt(maxDD);
+  document.getElementById('sBest').textContent = '+' + fmt(bestTrade);
+  document.getElementById('sWorst').textContent = fmt(worstTrade);
+  document.getElementById('sGross').textContent = '+' + fmt(grossProfit);
+  document.getElementById('sGrossL').textContent = '-' + fmt(grossLoss);
+  const pf = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : '∞';
+  document.getElementById('sPF').textContent = pf;
+}
+
+function updateLog() {
+  const log = document.getElementById('tradeLog');
+  const rows = trades.slice(0, 30).map(t => {
+    const cls = t.pnl >= 0 ? 'win' : 'loss';
+    const pnlStr = (t.pnl >= 0 ? '+' : '') + fmt(t.pnl);
+    const timeStr = t.time.toTimeString().slice(0, 8);
+    return `<div class="log-row">
+      <span>${timeStr}</span>
+      <span style="color:${t.side==='LONG'?'var(--green)':'var(--red)'}">${t.side}</span>
+      <span>${fmt(t.entry)}</span>
+      <span>${fmt(t.exit)}</span>
+      <span>${t.qty}</span>
+      <span class="${cls}">${pnlStr}</span>
+    </div>`;
+  }).join('');
+  log.innerHTML = `<div class="log-row log-header">
+    <span>TIME</span><span>SIDE</span><span>ENTRY</span><span>EXIT</span><span>QTY</span><span>P&L</span>
+  </div>` + (rows || '<div style="text-align:center;color:var(--muted);padding:20px;font-family:\'Share Tech Mono\',monospace;font-size:0.75rem;">No trades yet.</div>');
+}
+
+// ─── CHART ────────────────────────────────────────────────────────
+const canvas = document.getElementById('chartCanvas');
+const ctx = canvas.getContext('2d');
+let mouseX = -1, mouseY = -1;
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouseX = e.clientX - r.left;
+  mouseY = e.clientY - r.top;
+  drawChart();
+});
+canvas.addEventListener('mouseleave', () => { mouseX = -1; mouseY = -1; drawChart(); });
+
+function drawChart() {
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight;
+  canvas.width = W;
+  canvas.height = H;
+
+  const candles = [...priceHistory];
+  if (currentCandle) candles.push(currentCandle);
+  const visible = candles.slice(-MAX_CANDLES);
+  if (visible.length < 2) return;
+
+  const pad = { t: 10, b: 30, l: 10, r: 70 };
+  const chartW = W - pad.l - pad.r;
+  const chartH = H - pad.t - pad.b;
+
+  const allH = visible.map(c => c.h);
+  const allL = visible.map(c => c.l);
+  const minP = Math.min(...allL) * 0.9995;
+  const maxP = Math.max(...allH) * 1.0005;
+  const pRange = maxP - minP;
+
+  const toY = p => pad.t + chartH - ((p - minP) / pRange) * chartH;
+  const candleW = Math.max(2, chartW / visible.length - 1.5);
+
+  // Background grid
+  ctx.fillStyle = '#080c10';
+  ctx.fillRect(0, 0, W, H);
+
+  const gridLines = 6;
+  for (let i = 0; i <= gridLines; i++) {
+    const y = pad.t + (chartH / gridLines) * i;
+    const price = maxP - (pRange / gridLines) * i;
+    ctx.strokeStyle = 'rgba(28,42,58,0.8)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(W - pad.r, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#4a5568';
+    ctx.font = '10px "Share Tech Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('$' + price.toFixed(0), W - pad.r + 4, y + 3);
+  }
+
+  // Entry line for open trade
+  if (activeTrade) {
+    const ey = toY(activeTrade.entry);
+    const col = activeTrade.side === 'LONG' ? '#00ff88' : '#ff3860';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, ey);
+    ctx.lineTo(W - pad.r, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = col;
+    ctx.font = 'bold 10px "Share Tech Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('ENTRY ' + activeTrade.entry.toFixed(0), W - pad.r + 4, ey - 2);
+  }
+
+  // Draw candles
+  visible.forEach((c, i) => {
+    const x = pad.l + (i / visible.length) * chartW + candleW * 0.5;
+    const isGreen = c.c >= c.o;
+    const col = isGreen ? '#00ff88' : '#ff3860';
+    const bodyTop = toY(Math.max(c.o, c.c));
+    const bodyBot = toY(Math.min(c.o, c.c));
+    const bodyH = Math.max(1, bodyBot - bodyTop);
+
+    // Wick
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, toY(c.h));
+    ctx.lineTo(x, toY(c.l));
+    ctx.stroke();
+
+    // Body
+    ctx.fillStyle = isGreen ? 'rgba(0,255,136,0.8)' : 'rgba(255,56,96,0.8)';
+    ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
+  });
+
+  // Current price line
+  const curY = toY(currentPrice);
+  const isPriceUp = currentPrice >= prevPrice;
+  ctx.strokeStyle = isPriceUp ? '#00ff88' : '#ff3860';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  ctx.moveTo(pad.l, curY);
+  ctx.lineTo(W - pad.r, curY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Price label
+  ctx.fillStyle = isPriceUp ? '#00ff88' : '#ff3860';
+  ctx.fillRect(W - pad.r, curY - 9, pad.r, 18);
+  ctx.fillStyle = '#000';
+  ctx.font = 'bold 10px "Share Tech Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(currentPrice.toFixed(0), W - pad.r + 3, curY + 3);
+
+  // Volume bars (subtle)
+  const volH = 25;
+  const maxVol = 100;
+  visible.forEach((c, i) => {
+    const x = pad.l + (i / visible.length) * chartW;
+    const vol = 30 + Math.random() * 70;
+    const isGreen = c.c >= c.o;
+    const barH = (vol / maxVol) * volH;
+    ctx.fillStyle = isGreen ? 'rgba(0,255,136,0.15)' : 'rgba(255,56,96,0.15)';
+    ctx.fillRect(x, H - pad.b - barH, candleW, barH);
+  });
+
+  // Crosshair
+  if (mouseX > pad.l && mouseX < W - pad.r && mouseY > pad.t && mouseY < H - pad.b) {
+    ctx.strokeStyle = 'rgba(0,229,255,0.4)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(mouseX, pad.t);
+    ctx.lineTo(mouseX, H - pad.b);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pad.l, mouseY);
+    ctx.lineTo(W - pad.r, mouseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Price at crosshair
+    const crossPrice = minP + ((H - pad.b - mouseY) / chartH) * pRange;
+    document.getElementById('crosshairInfo').textContent =
+      `Price: $${crossPrice.toFixed(2)}  |  Δ from current: $${(crossPrice - currentPrice).toFixed(2)}`;
+  } else {
+    document.getElementById('crosshairInfo').textContent = 'Hover over chart for price info';
+  }
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'trade-toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────
+updateUI();
+updateStats();
+updateLog();
+drawChart();
+setInterval(tickPrice, 800);
+window.addEventListener('resize', drawChart);
+</script>
+</body>
+</html>
